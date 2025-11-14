@@ -14,8 +14,9 @@ const DashboardLayout = ({ children, role, onNavigate }) => {
     ],
     'Doctor': [
       { icon: Home, label: 'Accueil', active: true, route: 'dashboard-medecin' },
+      { icon: Calendar, label: 'Calendrier', active: false, route: 'appointments-calendar' },
       { icon: Users, label: 'Mes patients', active: false, route: 'dashboard-medecin' },
-      { icon: Calendar, label: 'Rendez-vous', active: false, route: 'dashboard-medecin' },
+      { icon: Calendar, label: 'Rendez-vous', active: false, route: 'appointments-list' },
       { icon: BarChart3, label: 'Statistiques', active: false, route: 'dashboard-medecin' },
     ],
     'Infirmier': [

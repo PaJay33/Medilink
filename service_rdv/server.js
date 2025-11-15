@@ -5,9 +5,9 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const bodyParser = require('body-parser');
 const errorMiddleware = require('./middlewares/error');
+
 // Load env variables
 dotenv.config({ path: '../config/config.env' }); 
-
 dotenv.config({ path: './config/config.env' });
 
 const app = express();
@@ -34,16 +34,15 @@ const connectDb = async () => {
 const rdvRoutes = require('./routes/rdvRoutes');
 app.use('/rdv', rdvRoutes);
 
+const availabilityRoutes = require('./routes/availabilityRoutes');
+app.use('/availability', availabilityRoutes);
+
+// Nouvelle route pour la configuration des horaires
+const scheduleRoutes = require('./routes/Scheduleroutes');
+app.use('/schedule', scheduleRoutes);
+
 connectDb();
 
 app.listen(port, () => {
   console.log(`Appointment service running on port ${port}`);
 });
-
-
-
-
-
-
-
-

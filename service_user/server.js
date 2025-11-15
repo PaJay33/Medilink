@@ -21,6 +21,7 @@ mongoose.connect('mongodb+srv://dieyeyatma33:allahisone33@clusteryat.0fus6x1.mon
 const userRoutes = require('./routes/userRoutes');
 app.use('/users', userRoutes);
 
+
 app.listen(port, () => {
   console.log(`User service running on port ${port}`);
 });

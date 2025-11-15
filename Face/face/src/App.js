@@ -13,6 +13,8 @@ import AppointmentsList from './pages/appointments/AppointmentsList';
 import RequestAppointment from './pages/appointments/RequestAppointment';
 import AppointmentDetails from './pages/appointments/AppointmentDetails';
 import AppointmentsCalendar from './pages/appointments/AppointmentsCalendar';
+import ManageAvailability from './pages/appointments/ManageAvailability';
+import DoctorAvailabilityView from './pages/appointments/DoctorAvailabilityView';
 import './App.css';
 
 function App() {
@@ -41,6 +43,8 @@ function App() {
       {currentPage === 'request-appointment' && <RequestAppointment onNavigate={handleNavigate} />}
       {currentPage === 'appointment-details' && <AppointmentDetails onNavigate={handleNavigate} appointmentId={appointmentId} />}
       {currentPage === 'appointments-calendar' && <AppointmentsCalendar onNavigate={handleNavigate} />}
+      {currentPage === 'manage-availability' && <ManageAvailability onNavigate={handleNavigate} />}
+      {currentPage === 'doctor-availability' && <DoctorAvailabilityView onNavigate={handleNavigate} />}
     </AuthProvider>
   );
 }

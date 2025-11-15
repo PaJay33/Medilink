@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Home, Users, Activity, Calendar, FileText, LogOut, Menu, X, User, BarChart3, Bed, UserCircle, Stethoscope } from 'lucide-react';
+import { Home, Users, Activity, Calendar, FileText, LogOut, Menu, X, User, BarChart3, Bed, UserCircle, Clock } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 const DashboardLayout = ({ children, role, onNavigate }) => {
@@ -15,6 +15,7 @@ const DashboardLayout = ({ children, role, onNavigate }) => {
     'Doctor': [
       { icon: Home, label: 'Accueil', active: true, route: 'dashboard-medecin' },
       { icon: Calendar, label: 'Calendrier', active: false, route: 'appointments-calendar' },
+      { icon: Clock, label: 'Disponibilités', active: false, route: 'manage-availability' },
       { icon: Users, label: 'Mes patients', active: false, route: 'dashboard-medecin' },
       { icon: Calendar, label: 'Rendez-vous', active: false, route: 'appointments-list' },
       { icon: BarChart3, label: 'Statistiques', active: false, route: 'dashboard-medecin' },

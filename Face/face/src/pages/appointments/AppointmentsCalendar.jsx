@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, Plus } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock, Plus, X, Coffee } from 'lucide-react';
 import DashboardLayout from '../../components/Layout/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 
@@ -7,23 +7,31 @@ const AppointmentsCalendar = ({ onNavigate }) => {
   const { token, user } = useAuth();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [appointments, setAppointments] = useState([]);
+  const [daysOff, setDaysOff] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showDayOffModal, setShowDayOffModal] = useState(false);
+  const [dayOffReason, setDayOffReason] = useState('');
 
   useEffect(() => {
-    fetchAppointments();
+    fetchData();
   }, [currentDate]);
 
-  const fetchAppointments = async () => {
+  const fetchData = async () => {
     try {
-      const response = await fetch(`http://localhost:5002/rdv/doctor/${user._id}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await response.json();
+      const [appointmentsRes, daysOffRes] = await Promise.all([
+        fetch(`http://localhost:5002/rdv/doctor/${user._id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        }),
+        fetch(`http://localhost:5002/schedule/days-off/${user._id}`)
+      ]);
+
+      const appointmentsData = await appointmentsRes.json();
+      const daysOffData = await daysOffRes.json();
 
       // Enrichir avec les noms des patients
-      const enrichedData = await Promise.all(
-        data.map(async (apt) => {
+      const enrichedAppointments = await Promise.all(
+        appointmentsData.map(async (apt) => {
           try {
             const patientRes = await fetch(`http://localhost:5100/users/${apt.patientId}`, {
               headers: { 'Authorization': `Bearer ${token}` }
@@ -39,7 +47,8 @@ const AppointmentsCalendar = ({ onNavigate }) => {
         })
       );
 
-      setAppointments(enrichedData);
+      setAppointments(enrichedAppointments);
+      setDaysOff(daysOffData.success ? daysOffData.data : []);
     } catch (error) {
       console.error('Erreur:', error);
     } finally {
@@ -47,7 +56,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
     }
   };
 
-  // Obtenir les jours du mois
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -58,19 +66,16 @@ const AppointmentsCalendar = ({ onNavigate }) => {
 
     const days = [];
     
-    // Jours du mois précédent pour remplir la première semaine
     for (let i = startingDayOfWeek - 1; i >= 0; i--) {
       const prevMonthDay = new Date(year, month, -i);
       days.push({ date: prevMonthDay, isCurrentMonth: false });
     }
 
-    // Jours du mois actuel
     for (let day = 1; day <= daysInMonth; day++) {
       days.push({ date: new Date(year, month, day), isCurrentMonth: true });
     }
 
-    // Jours du mois suivant pour remplir la dernière semaine
-    const remainingDays = 42 - days.length; // 6 semaines * 7 jours
+    const remainingDays = 42 - days.length;
     for (let i = 1; i <= remainingDays; i++) {
       days.push({ date: new Date(year, month + 1, i), isCurrentMonth: false });
     }
@@ -78,7 +83,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
     return days;
   };
 
-  // Obtenir les RDV d'un jour spécifique
   const getAppointmentsForDay = (date) => {
     return appointments.filter(apt => {
       const aptDate = new Date(apt.date);
@@ -90,7 +94,78 @@ const AppointmentsCalendar = ({ onNavigate }) => {
     }).sort((a, b) => new Date(a.date) - new Date(b.date));
   };
 
-  // Navigation du calendrier
+  const isDayOff = (date) => {
+    return daysOff.some(dayOff => {
+      const offDate = new Date(dayOff.date);
+      return (
+        offDate.getDate() === date.getDate() &&
+        offDate.getMonth() === date.getMonth() &&
+        offDate.getFullYear() === date.getFullYear()
+      );
+    });
+  };
+
+  const getDayOffInfo = (date) => {
+    return daysOff.find(dayOff => {
+      const offDate = new Date(dayOff.date);
+      return (
+        offDate.getDate() === date.getDate() &&
+        offDate.getMonth() === date.getMonth() &&
+        offDate.getFullYear() === date.getFullYear()
+      );
+    });
+  };
+
+  const handleMarkDayOff = async () => {
+    if (!selectedDate) return;
+
+    try {
+      const response = await fetch('http://localhost:5002/schedule/day-off', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          doctorId: user._id,
+          date: selectedDate.toISOString().split('T')[0],
+          reason: dayOffReason,
+          type: 'vacation'
+        })
+      });
+
+      if (response.ok) {
+        setShowDayOffModal(false);
+        setDayOffReason('');
+        fetchData();
+        alert('Jour de congé marqué avec succès');
+      } else {
+        const data = await response.json();
+        alert(data.message || 'Erreur lors du marquage');
+      }
+    } catch (error) {
+      alert('Erreur de connexion');
+    }
+  };
+
+  const handleRemoveDayOff = async (dayOffId) => {
+    if (!window.confirm('Retirer ce jour de congé ?')) return;
+
+    try {
+      const response = await fetch(`http://localhost:5002/schedule/day-off/${dayOffId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      if (response.ok) {
+        fetchData();
+        alert('Congé retiré');
+      }
+    } catch (error) {
+      alert('Erreur lors de la suppression');
+    }
+  };
+
   const goToPreviousMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1));
   };
@@ -103,7 +178,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
     setCurrentDate(new Date());
   };
 
-  // Formater la date
   const formatMonthYear = (date) => {
     return date.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
   };
@@ -115,6 +189,26 @@ const AppointmentsCalendar = ({ onNavigate }) => {
     });
   };
 
+  const formatDate = (dateString) => {
+    const date = new Date(dateString);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const aptDate = new Date(date);
+    aptDate.setHours(0, 0, 0, 0);
+
+    if (aptDate.getTime() === today.getTime()) {
+      return "Aujourd'hui";
+    }
+
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    if (aptDate.getTime() === tomorrow.getTime()) {
+      return "Demain";
+    }
+
+    return date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  };
+
   const isToday = (date) => {
     const today = new Date();
     return (
@@ -122,6 +216,11 @@ const AppointmentsCalendar = ({ onNavigate }) => {
       date.getMonth() === today.getMonth() &&
       date.getFullYear() === today.getFullYear()
     );
+  };
+
+  const handleDayClick = (date) => {
+    if (!date.isCurrentMonth) return;
+    setSelectedDate(date.date);
   };
 
   const days = getDaysInMonth(currentDate);
@@ -154,7 +253,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
           <div className="loading-state">Chargement du calendrier...</div>
         ) : (
           <div className="calendar-container">
-            {/* Header du calendrier */}
             <div className="calendar-header">
               <div className="calendar-nav">
                 <button onClick={goToPreviousMonth} className="btn-calendar-nav">
@@ -170,29 +268,36 @@ const AppointmentsCalendar = ({ onNavigate }) => {
               </button>
             </div>
 
-            {/* Grille du calendrier */}
             <div className="calendar-grid">
-              {/* Jours de la semaine */}
               {weekDays.map((day) => (
                 <div key={day} className="calendar-weekday">
                   {day}
                 </div>
               ))}
 
-              {/* Jours du mois */}
               {days.map((day, index) => {
                 const dayAppointments = getAppointmentsForDay(day.date);
                 const hasAppointments = dayAppointments.length > 0;
                 const isTodayDate = isToday(day.date);
+                const isOff = isDayOff(day.date);
+                const dayOffInfo = getDayOffInfo(day.date);
 
                 return (
                   <div
                     key={index}
-                    className={`calendar-day ${!day.isCurrentMonth ? 'other-month' : ''} ${isTodayDate ? 'today' : ''} ${hasAppointments ? 'has-appointments' : ''}`}
-                    onClick={() => setSelectedDate(day.date)}
+                    className={`calendar-day ${!day.isCurrentMonth ? 'other-month' : ''} ${isTodayDate ? 'today' : ''} ${hasAppointments ? 'has-appointments' : ''} ${isOff ? 'day-off' : ''}`}
+                    onClick={() => handleDayClick(day)}
                   >
                     <div className="day-number">{day.date.getDate()}</div>
-                    {hasAppointments && (
+                    
+                    {isOff && (
+                      <div className="day-off-badge">
+                        <Coffee size={14} />
+                        <span>Congé</span>
+                      </div>
+                    )}
+                    
+                    {hasAppointments && !isOff && (
                       <div className="day-appointments">
                         <div className="appointments-count">
                           {dayAppointments.length} RDV
@@ -217,7 +322,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
               })}
             </div>
 
-            {/* Détails du jour sélectionné */}
             {selectedDate && (
               <div className="calendar-sidebar">
                 <div className="sidebar-header">
@@ -237,45 +341,77 @@ const AppointmentsCalendar = ({ onNavigate }) => {
                 </div>
 
                 <div className="sidebar-content">
-                  {getAppointmentsForDay(selectedDate).length === 0 ? (
+                  {isDayOff(selectedDate) ? (
+                    <div className="day-off-info">
+                      <Coffee size={48} />
+                      <h4>Jour de congé</h4>
+                      {getDayOffInfo(selectedDate)?.reason && (
+                        <p>{getDayOffInfo(selectedDate).reason}</p>
+                      )}
+                      <button 
+                        onClick={() => handleRemoveDayOff(getDayOffInfo(selectedDate)._id)}
+                        className="btn btn-secondary"
+                        style={{ marginTop: '1rem' }}
+                      >
+                        Retirer le congé
+                      </button>
+                    </div>
+                  ) : getAppointmentsForDay(selectedDate).length === 0 ? (
                     <div className="empty-state">
                       <CalendarIcon size={48} />
                       <p>Aucun rendez-vous ce jour</p>
-                      <button 
-                        onClick={() => onNavigate('create-appointment')}
-                        className="btn btn-primary btn-small"
-                        style={{ marginTop: '1rem' }}
-                      >
-                        Créer un RDV
-                      </button>
+                      <div className="sidebar-actions">
+                        <button 
+                          onClick={() => onNavigate('create-appointment')}
+                          className="btn btn-primary btn-small"
+                        >
+                          Créer un RDV
+                        </button>
+                        <button 
+                          onClick={() => setShowDayOffModal(true)}
+                          className="btn btn-secondary btn-small"
+                        >
+                          Marquer congé
+                        </button>
+                      </div>
                     </div>
                   ) : (
-                    <div className="day-appointments-list">
-                      {getAppointmentsForDay(selectedDate).map((apt) => (
-                        <div key={apt._id} className="appointment-card-small">
-                          <div className="appointment-time">
-                            <Clock size={16} />
-                            {formatTime(apt.date)}
-                          </div>
-                          <div className="appointment-patient">
-                            {apt.patientName}
-                          </div>
-                          {apt.motif && (
-                            <div className="appointment-motif">
-                              {apt.motif}
+                    <>
+                      <div className="day-appointments-list">
+                        {getAppointmentsForDay(selectedDate).map((apt) => (
+                          <div key={apt._id} className="appointment-card-small">
+                            <div className="appointment-time">
+                              <Clock size={16} />
+                              {formatTime(apt.date)}
                             </div>
-                          )}
-                          <div className="appointment-actions-small">
-                            <button 
-                              onClick={() => onNavigate('appointment-details', { appointmentId: apt._id })}
-                              className="btn-link"
-                            >
-                              Voir détails →
-                            </button>
+                            <div className="appointment-patient">
+                              {apt.patientName}
+                            </div>
+                            {apt.motif && (
+                              <div className="appointment-motif">
+                                {apt.motif}
+                              </div>
+                            )}
+                            <div className="appointment-actions-small">
+                              <button 
+                                onClick={() => onNavigate('appointment-details', { appointmentId: apt._id })}
+                                className="btn-link"
+                              >
+                                Voir détails →
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                      <button 
+                        onClick={() => setShowDayOffModal(true)}
+                        className="btn btn-secondary"
+                        style={{ marginTop: '1rem', width: '100%' }}
+                      >
+                        <Coffee size={16} />
+                        Marquer comme congé
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -283,7 +419,6 @@ const AppointmentsCalendar = ({ onNavigate }) => {
           </div>
         )}
 
-        {/* Légende */}
         <div className="calendar-legend">
           <div className="legend-item">
             <div className="legend-dot today-dot"></div>
@@ -294,11 +429,50 @@ const AppointmentsCalendar = ({ onNavigate }) => {
             <span>Avec rendez-vous</span>
           </div>
           <div className="legend-item">
-            <div className="legend-dot free-dot"></div>
-            <span>Disponible</span>
+            <div className="legend-dot off-dot"></div>
+            <span>Congé</span>
           </div>
         </div>
       </div>
+
+      {showDayOffModal && (
+        <div className="modal-overlay" onClick={() => setShowDayOffModal(false)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3>Marquer comme congé</h3>
+              <button onClick={() => setShowDayOffModal(false)} className="btn-close">×</button>
+            </div>
+
+            <div className="modal-body">
+              <p>Date : <strong>{selectedDate?.toLocaleDateString('fr-FR')}</strong></p>
+              <div className="form-group" style={{ marginTop: '1rem' }}>
+                <label>Raison (optionnel)</label>
+                <input
+                  type="text"
+                  value={dayOffReason}
+                  onChange={(e) => setDayOffReason(e.target.value)}
+                  placeholder="Ex: Congé annuel, Formation..."
+                />
+              </div>
+            </div>
+
+            <div className="form-actions">
+              <button 
+                onClick={() => setShowDayOffModal(false)} 
+                className="btn btn-secondary"
+              >
+                Annuler
+              </button>
+              <button 
+                onClick={handleMarkDayOff}
+                className="btn btn-primary"
+              >
+                Confirmer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 };
